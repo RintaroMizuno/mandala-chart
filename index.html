@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>マンダラチャート — 目標達成シート</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Shippori+Mincho:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg: #f5f0e8;
+  --text: #1a1a1a;
+  --text-light: #5a5a5a;
+  --center-main: #c41e3a;
+  --center-main-bg: #c41e3a;
+  --center-main-text: #fff;
+  --sub-goal: #2d4a5e;
+  --sub-goal-bg: #2d4a5e;
+  --sub-goal-text: #fff;
+  --action-bg: #fff;
+  --action-border: #d4cfc4;
+  --block-gap: 6px;
+  --cell-gap: 2px;
+  --accent: #c41e3a;
+  --shadow: 0 2px 20px rgba(0,0,0,0.08);
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Zen Kaku Gothic New', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* Subtle texture overlay */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg width='60' height='60' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Header */
+header {
+  text-align: center;
+  padding: 2.5rem 1rem 1rem;
+  position: relative;
+  z-index: 1;
+}
+
+header h1 {
+  font-family: 'Shippori Mincho', serif;
+  font-weight: 800;
+  font-size: clamp(1.6rem, 4vw, 2.8rem);
+  letter-spacing: 0.15em;
+  color: var(--text);
+  position: relative;
+  display: inline-block;
+}
+
+header h1::after {
+  content: '';
+  display: block;
+  width: 60px;
+  height: 3px;
+  background: var(--accent);
+  margin: 0.6rem auto 0;
+  border-radius: 2px;
+}
+
+header p {
+  margin-top: 0.7rem;
+  font-size: 0.85rem;
+  color: var(--text-light);
+  letter-spacing: 0.05em;
+}
+
+/* Toolbar */
+.toolbar {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  flex-wrap: wrap;
+  position: relative;
+  z-index: 1;
+}
+
+.toolbar button {
+  font-family: 'Zen Kaku Gothic New', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 500;
+  padding: 0.5rem 1.2rem;
+  border: 1.5px solid var(--text);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  letter-spacing: 0.06em;
+  transition: all 0.2s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.toolbar button:hover {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.toolbar button.danger {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.toolbar button.danger:hover {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* Chart Container */
+.chart-wrapper {
+  display: flex;
+  justify-content: center;
+  padding: 0.5rem 1rem 3rem;
+  position: relative;
+  z-index: 1;
+}
+
+.chart {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--block-gap);
+  width: min(92vw, 820px);
+  aspect-ratio: 1;
+}
+
+/* Each 3x3 block */
+.block {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--cell-gap);
+  position: relative;
+}
+
+/* Highlight center block */
+.block.center-block {
+  z-index: 2;
+}
+
+/* Individual cells */
+.cell {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: clamp(0.45rem, 1.2vw, 0.78rem);
+  line-height: 1.35;
+  padding: 3px;
+  background: var(--action-bg);
+  border: 1px solid var(--action-border);
+  cursor: text;
+  transition: all 0.15s ease;
+  word-break: break-all;
+  overflow: hidden;
+  position: relative;
+  outline: none;
+}
+
+.cell:hover {
+  border-color: var(--sub-goal);
+  box-shadow: 0 0 0 1px var(--sub-goal);
+  z-index: 3;
+}
+
+.cell:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+  z-index: 4;
+}
+
+.cell[contenteditable="true"]:empty::before {
+  content: attr(data-placeholder);
+  color: #bbb;
+  font-size: 0.65em;
+  pointer-events: none;
+}
+
+/* Center main goal */
+.cell.main-goal {
+  background: var(--center-main-bg);
+  color: var(--center-main-text);
+  border-color: var(--center-main-bg);
+  font-family: 'Shippori Mincho', serif;
+  font-weight: 800;
+  font-size: clamp(0.55rem, 1.5vw, 1rem);
+  letter-spacing: 0.05em;
+  box-shadow: 0 4px 16px rgba(196, 30, 58, 0.3);
+}
+
+.cell.main-goal:hover {
+  box-shadow: 0 4px 20px rgba(196, 30, 58, 0.45);
+  border-color: var(--center-main-bg);
+}
+
+.cell.main-goal:focus {
+  box-shadow: 0 0 0 3px rgba(196, 30, 58, 0.5);
+}
+
+.cell.main-goal[contenteditable="true"]:empty::before {
+  color: rgba(255,255,255,0.5);
+}
+
+/* Sub-goals in center block */
+.cell.sub-goal-center {
+  background: var(--sub-goal-bg);
+  color: var(--sub-goal-text);
+  border-color: var(--sub-goal-bg);
+  font-weight: 700;
+  font-size: clamp(0.48rem, 1.3vw, 0.82rem);
+  letter-spacing: 0.03em;
+}
+
+.cell.sub-goal-center:hover {
+  box-shadow: 0 2px 12px rgba(45, 74, 94, 0.35);
+  border-color: var(--sub-goal-bg);
+}
+
+.cell.sub-goal-center:focus {
+  box-shadow: 0 0 0 2px rgba(45, 74, 94, 0.6);
+}
+
+.cell.sub-goal-center[contenteditable="true"]:empty::before {
+  color: rgba(255,255,255,0.45);
+}
+
+/* Sub-goal echo in outer blocks */
+.cell.sub-goal-echo {
+  background: var(--sub-goal-bg);
+  color: var(--sub-goal-text);
+  border-color: var(--sub-goal-bg);
+  font-weight: 700;
+  font-size: clamp(0.48rem, 1.3vw, 0.82rem);
+  cursor: default;
+  opacity: 0.88;
+}
+
+.cell.sub-goal-echo:hover {
+  box-shadow: none;
+  border-color: var(--sub-goal-bg);
+}
+
+/* Block background tinting */
+.block {
+  padding: 3px;
+  border-radius: 2px;
+}
+
+.block.center-block {
+  background: rgba(196, 30, 58, 0.06);
+}
+
+.block:not(.center-block) {
+  background: rgba(45, 74, 94, 0.04);
+}
+
+/* Toast notification */
+.toast {
+  position: fixed;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: var(--text);
+  color: var(--bg);
+  padding: 0.6rem 1.5rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  opacity: 0;
+  transition: all 0.3s ease;
+  z-index: 100;
+  pointer-events: none;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Footer */
+footer {
+  text-align: center;
+  padding: 1rem;
+  font-size: 0.7rem;
+  color: var(--text-light);
+  position: relative;
+  z-index: 1;
+}
+
+/* Example panel */
+.example-panel {
+  max-width: 820px;
+  margin: 0 auto 2rem;
+  padding: 0 1rem;
+  position: relative;
+  z-index: 1;
+}
+
+.example-toggle {
+  font-family: 'Zen Kaku Gothic New', sans-serif;
+  font-size: 0.75rem;
+  color: var(--text-light);
+  background: none;
+  border: none;
+  cursor: pointer;
+  letter-spacing: 0.04em;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.example-toggle:hover {
+  color: var(--text);
+}
+
+.example-content {
+  display: none;
+  margin-top: 0.8rem;
+  padding: 1.2rem;
+  background: rgba(255,255,255,0.6);
+  border: 1px solid var(--action-border);
+  font-size: 0.78rem;
+  line-height: 1.8;
+  color: var(--text-light);
+}
+
+.example-content.open {
+  display: block;
+}
+
+.example-content strong {
+  color: var(--text);
+}
+
+/* Print styles */
+@media print {
+  body { background: #fff; }
+  body::before { display: none; }
+  header, .toolbar, .example-panel, footer, .toast { display: none !important; }
+  .chart-wrapper { padding: 0; }
+  .chart {
+    width: 100%;
+    max-width: 100%;
+    page-break-inside: avoid;
+  }
+  .cell { border: 1px solid #999 !important; font-size: 8pt !important; }
+  .cell.main-goal { background: #c41e3a !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .cell.sub-goal-center, .cell.sub-goal-echo { background: #2d4a5e !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .block { background: transparent !important; }
+}
+
+/* Responsive */
+@media (max-width: 600px) {
+  header { padding: 1.5rem 1rem 0.5rem; }
+  .chart { gap: 4px; }
+  .block { gap: 1px; padding: 2px; }
+  .cell { padding: 2px; }
+}
+
+/* Fade-in animation */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.chart {
+  animation: fadeUp 0.6s ease-out;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>マンダラチャート</h1>
+  <p>目標達成シート — 大谷翔平式 9×9 マトリクス</p>
+</header>
+
+<div class="toolbar">
+  <button onclick="handlePrint()">印刷 / PDF保存</button>
+  <button onclick="handleExport()">JSON書き出し</button>
+  <button onclick="handleImport()">JSON読み込み</button>
+  <button class="danger" onclick="handleClear()">リセット</button>
+</div>
+
+<div class="example-panel">
+  <button class="example-toggle" onclick="toggleExample()">▸ 使い方・大谷翔平の例を見る</button>
+  <div class="example-content" id="exampleContent">
+    <strong>使い方：</strong><br>
+    ① 中央の赤いマスに「大目標」を入力<br>
+    ② 中央ブロックの周囲8マス（紺色）に「サブ目標」を入力 → 外側ブロックの中央に自動反映<br>
+    ③ 各外側ブロックの白いマスに「具体的アクション」を入力<br>
+    ④ 入力内容は自動保存されます<br><br>
+    <strong>大谷翔平の例（高校1年時）：</strong><br>
+    大目標：ドラ1  8球団<br>
+    サブ目標：体づくり、コントロール、キレ、スピード160km/h、変化球、運、人間性、メンタル
+  </div>
+</div>
+
+<div class="chart-wrapper">
+  <div class="chart" id="chart"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<footer>
+  マンダラチャート — 入力内容はブラウザに自動保存されます
+</footer>
+
+<script>
+// Block order maps position in center block to outer block index
+// Center block positions: 0=TL, 1=TC, 2=TR, 3=ML, 4=CENTER, 5=MR, 6=BL, 7=BC, 8=BR
+// Outer block grid positions (row-major): 0=TL, 1=TC, 2=TR, 3=ML, 4=CENTER, 5=MR, 6=BL, 7=BC, 8=BR
+const BLOCK_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+// Map: center block cell index -> outer block index
+// Position 0 in center block = top-left sub-goal -> block 0 (top-left)
+// Position 4 is the main goal (center) -> block 4 (center block itself)
+const SUB_GOAL_TO_BLOCK = { 0: 0, 1: 1, 2: 2, 3: 3, 5: 5, 6: 6, 7: 7, 8: 8 };
+
+const STORAGE_KEY = 'mandala-chart-data';
+
+let chartData = loadData();
+
+function loadData() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) return JSON.parse(saved);
+  } catch (e) {}
+  // Initialize empty 9 blocks x 9 cells
+  const data = [];
+  for (let b = 0; b < 9; b++) {
+    data.push(new Array(9).fill(''));
+  }
+  return data;
+}
+
+function saveData() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(chartData));
+  } catch (e) {}
+}
+
+function buildChart() {
+  const chart = document.getElementById('chart');
+  chart.innerHTML = '';
+
+  for (let blockIdx = 0; blockIdx < 9; blockIdx++) {
+    const block = document.createElement('div');
+    block.className = 'block' + (blockIdx === 4 ? ' center-block' : '');
+
+    for (let cellIdx = 0; cellIdx < 9; cellIdx++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+
+      if (blockIdx === 4 && cellIdx === 4) {
+        // Main goal
+        cell.classList.add('main-goal');
+        cell.setAttribute('data-placeholder', '大目標');
+        cell.contentEditable = true;
+        cell.textContent = chartData[4][4];
+        cell.addEventListener('input', () => {
+          chartData[4][4] = cell.textContent;
+          saveData();
+        });
+      } else if (blockIdx === 4 && cellIdx !== 4) {
+        // Sub-goal in center block
+        cell.classList.add('sub-goal-center');
+        cell.setAttribute('data-placeholder', 'サブ目標');
+        cell.contentEditable = true;
+        cell.textContent = chartData[4][cellIdx];
+        cell.addEventListener('input', () => {
+          chartData[4][cellIdx] = cell.textContent;
+          // Sync to outer block center
+          const outerBlock = SUB_GOAL_TO_BLOCK[cellIdx];
+          if (outerBlock !== undefined) {
+            chartData[outerBlock][4] = cell.textContent;
+            // Update the echo cell
+            const echoCell = document.querySelector(`[data-block="${outerBlock}"][data-cell="4"]`);
+            if (echoCell) echoCell.textContent = cell.textContent;
+          }
+          saveData();
+        });
+      } else if (blockIdx !== 4 && cellIdx === 4) {
+        // Sub-goal echo in outer block
+        cell.classList.add('sub-goal-echo');
+        cell.textContent = chartData[blockIdx][4];
+        cell.contentEditable = false;
+      } else {
+        // Action cell
+        const placeholder = blockIdx === 4 ? '' : 'アクション';
+        cell.setAttribute('data-placeholder', placeholder);
+        cell.contentEditable = true;
+        cell.textContent = chartData[blockIdx][cellIdx];
+        cell.addEventListener('input', () => {
+          chartData[blockIdx][cellIdx] = cell.textContent;
+          saveData();
+        });
+      }
+
+      cell.setAttribute('data-block', blockIdx);
+      cell.setAttribute('data-cell', cellIdx);
+
+      // Prevent newlines
+      cell.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          cell.blur();
+        }
+        // Tab navigation
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          const next = getNextEditableCell(blockIdx, cellIdx, e.shiftKey);
+          if (next) next.focus();
+        }
+      });
+
+      block.appendChild(cell);
+    }
+
+    chart.appendChild(block);
+  }
+}
+
+function getNextEditableCell(blockIdx, cellIdx, reverse) {
+  const cells = document.querySelectorAll('.cell[contenteditable="true"]');
+  const arr = Array.from(cells);
+  const current = document.querySelector(`[data-block="${blockIdx}"][data-cell="${cellIdx}"]`);
+  const idx = arr.indexOf(current);
+  if (idx === -1) return null;
+  const nextIdx = reverse ? (idx - 1 + arr.length) % arr.length : (idx + 1) % arr.length;
+  return arr[nextIdx];
+}
+
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+function handlePrint() {
+  window.print();
+}
+
+function handleExport() {
+  const json = JSON.stringify(chartData, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'mandala-chart.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('JSONファイルを書き出しました');
+}
+
+function handleImport() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json';
+  input.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const data = JSON.parse(ev.target.result);
+        if (Array.isArray(data) && data.length === 9) {
+          chartData = data;
+          saveData();
+          buildChart();
+          showToast('読み込みました');
+        } else {
+          showToast('無効なファイル形式です');
+        }
+      } catch (err) {
+        showToast('読み込みに失敗しました');
+      }
+    };
+    reader.readAsText(file);
+  });
+  input.click();
+}
+
+function handleClear() {
+  if (!confirm('すべての入力をリセットしますか？')) return;
+  chartData = [];
+  for (let b = 0; b < 9; b++) {
+    chartData.push(new Array(9).fill(''));
+  }
+  saveData();
+  buildChart();
+  showToast('リセットしました');
+}
+
+function toggleExample() {
+  const el = document.getElementById('exampleContent');
+  const btn = el.previousElementSibling;
+  el.classList.toggle('open');
+  btn.textContent = el.classList.contains('open') ? '▾ 使い方・大谷翔平の例を見る' : '▸ 使い方・大谷翔平の例を見る';
+}
+
+// Init
+buildChart();
+</script>
+</body>
+</html>
